@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transaction Parser</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .auth-section {
+            display: none;
+        }
+
+        .auth-section.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 12px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+        }
+
+        .btn-success {
+            background: #28a745;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f8f9fa;
+        }
+
+        .upload-area.dragover {
+            border-color: #28a745;
+            background: #d4edda;
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-queued { background: #ffc107; }
+        .status-processing { background: #17a2b8; }
+        .status-completed { background: #28a745; }
+        .status-failed { background: #dc3545; }
+
+        .transactions-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .transaction-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            border-bottom: 1px solid #e9ecef;
+            transition: background 0.2s ease;
+        }
+
+        .transaction-item:hover {
+            background: #f8f9fa;
+        }
+
+        .transaction-info {
+            flex: 1;
+        }
+
+        .transaction-date {
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .transaction-description {
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+
+        .transaction-amount {
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+
+        .amount-debit { color: #dc3545; }
+        .amount-credit { color: #28a745; }
+
+        .transaction-category {
+            background: #e9ecef;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            color: #495057;
+        }
+
+        .summary-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-align: center;
+        }
+
+        .summary-item {
+            display: inline-block;
+            margin: 0 20px;
+        }
+
+        .summary-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            display: block;
+        }
+
+        .summary-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .alert-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .alert-info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+
+        .pagination-btn {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            background: white;
+            color: #333;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .pagination-btn:hover {
+            background: #f8f9fa;
+            border-color: #667eea;
+        }
+
+        .pagination-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .page-info {
+            text-align: center;
+            color: #666;
+            font-size: 0.9rem;
+            margin-top: 10px;
+        }
+
+        /* Analytics Dashboard Styles */
+        .analytics-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            padding: 10px 20px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+
+        .tab-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .tab-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin-bottom: 20px;
+        }
+
+        .trends-summary, .category-details, .expense-details {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+
+        .trend-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .trend-item:last-child {
+            border-bottom: none;
+        }
+
+        .trend-label {
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .trend-value {
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .category-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            margin: 10px 0;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .category-name {
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .category-amount {
+            font-weight: 700;
+            color: #dc3545;
+        }
+
+        .category-count {
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+
+        .expense-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            margin: 10px 0;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .expense-category {
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .expense-stats {
+            text-align: right;
+        }
+
+        .expense-total {
+            font-weight: 700;
+            color: #dc3545;
+            font-size: 1.1rem;
+        }
+
+        .expense-avg {
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .card {
+                padding: 20px;
+            }
+            
+            .upload-area {
+                padding: 30px 20px;
+            }
+            
+            .summary-item {
+                display: block;
+                margin: 10px 0;
+            }
+
+            .analytics-tabs {
+                flex-direction: column;
+            }
+
+            .tab-btn {
+                text-align: center;
+            }
+
+            .chart-container {
+                height: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="fas fa-receipt"></i> Transaction Parser</h1>
+            <p>Upload your bank statements and get instant transaction insights</p>
+        </div>
+
+        <!-- Alert Messages -->
+        <div id="alert" class="alert"></div>
+
+        <!-- Authentication Section -->
+        <div id="authSection" class="card auth-section active" style="display: block;">
+            <h2><i class="fas fa-user"></i> Get Started</h2>
+            <p style="margin-bottom: 20px; color: #666;">Create an account or sign in to upload your statements</p>
+            
+            <div class="form-group">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" placeholder="Enter your email">
+            </div>
+            
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" placeholder="Enter your password">
+            </div>
+            
+            <button class="btn" onclick="register()">
+                <i class="fas fa-user-plus"></i> Create Account
+            </button>
+            <button class="btn btn-secondary" onclick="login()">
+                <i class="fas fa-sign-in-alt"></i> Sign In
+            </button>
+        </div>
+
+        <!-- Main Dashboard -->
+        <div id="dashboard" class="auth-section" style="display: none;">
+            <!-- User Info -->
+            <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <h3><i class="fas fa-user-circle"></i> Welcome!</h3>
+                        <p id="userEmail" style="color: #666;"></p>
+                    </div>
+                    <button class="btn btn-danger" onclick="logout()" style="width: auto;">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quick Navigation -->
+            <div class="card">
+                <h3><i class="fas fa-compass"></i> Quick Navigation</h3>
+                <div style="display: flex; gap: 15px; flex-wrap: wrap;">
+                    <button class="btn btn-secondary" onclick="scrollToSection('analytics')" style="width: auto;">
+                        <i class="fas fa-chart-line"></i> View Analytics
+                    </button>
+                    <button class="btn btn-secondary" onclick="scrollToSection('transactions')" style="width: auto;">
+                        <i class="fas fa-list"></i> View Transactions
+                    </button>
+                    <button class="btn btn-secondary" onclick="scrollToSection('summary')" style="width: auto;">
+                        <i class="fas fa-chart-pie"></i> View Summary
+                    </button>
+                    <button class="btn btn-primary" onclick="loadDemoAnalytics()" style="width: auto;">
+                        <i class="fas fa-database"></i> Load Demo Analytics
+                    </button>
+                    <button class="btn btn-warning" onclick="testAnalytics()" style="width: auto;">
+                        <i class="fas fa-bug"></i> Test Analytics
+                    </button>
+                </div>
+            </div>
+
+            <!-- Upload Section -->
+            <div class="card">
+                <h3><i class="fas fa-cloud-upload-alt"></i> Upload Statement</h3>
+                <p style="margin-bottom: 20px; color: #666;">Upload your bank statement (PDF, CSV, or Excel)</p>
+                
+                <!-- Transaction Type Selection -->
+                <div class="form-group">
+                    <label for="transactionType">Transaction Type</label>
+                    <select id="transactionType" class="form-control">
+                        <option value="">Select transaction type...</option>
+                        <option value="bank">Bank Statement</option>
+                        <option value="credit_card">Credit Card Statement</option>
+                    </select>
+                </div>
+                
+                <!-- Bank Selection -->
+                <div class="form-group" id="bankSelectionGroup" style="display: none;">
+                    <label for="bankName">Bank/Institution</label>
+                    <select id="bankName" class="form-control">
+                        <option value="">Select bank...</option>
+                        <option value="icici">ICICI Bank</option>
+                        <option value="hdfc">HDFC Bank</option>
+                        <option value="sbi">State Bank of India</option>
+                        <option value="axis">Axis Bank</option>
+                        <option value="kotak">Kotak Mahindra Bank</option>
+                        <option value="yes">Yes Bank</option>
+                        <option value="pnb">Punjab National Bank</option>
+                        <option value="canara">Canara Bank</option>
+                        <option value="union">Union Bank</option>
+                        <option value="other">Other Bank</option>
+                    </select>
+                </div>
+                
+                <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+                    <div class="upload-icon">
+                        <i class="fas fa-file-upload"></i>
+                    </div>
+                    <h4>Click to upload or drag & drop</h4>
+                    <p style="color: #666;">Supports PDF, CSV, and Excel files up to 10MB</p>
+                    <input type="file" id="fileInput" class="file-input" accept=".pdf,.csv,.xlsx,.xls">
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">PDF Password (if required)</label>
+                    <input type="password" id="pdfPassword" placeholder="Enter PDF password if encrypted">
+                </div>
+                
+                <button class="btn btn-success" onclick="uploadFile()" id="uploadBtn">
+                    <i class="fas fa-upload"></i> Upload & Process
+                </button>
+            </div>
+
+            <!-- Job Status -->
+            <div id="jobStatus" class="card" style="display: none;">
+                <h3><i class="fas fa-tasks"></i> Processing Status</h3>
+                <div id="statusContent"></div>
+            </div>
+
+            <!-- Summary -->
+            <div id="summary" class="card summary-card" style="display: none;">
+                <h3><i class="fas fa-chart-pie"></i> Financial Summary</h3>
+                <div id="summaryContent"></div>
+            </div>
+
+            <!-- Analytics Dashboard -->
+            <div id="analytics" class="card">
+                <h3><i class="fas fa-chart-line"></i> Analytics Dashboard</h3>
+                
+                <!-- Analytics Tabs -->
+                <div class="analytics-tabs">
+                    <button class="tab-btn active" onclick="switchTab('trends')">Monthly Trends</button>
+                    <button class="tab-btn" onclick="switchTab('weekly')">Weekly Trends</button>
+                    <button class="tab-btn" onclick="switchTab('categories')">Category Breakdown</button>
+                    <button class="tab-btn" onclick="switchTab('expenses')">Expense Analysis</button>
+                </div>
+
+                <!-- Monthly Trends Tab -->
+                <div id="trends-tab" class="tab-content active">
+                    <div class="chart-container">
+                        <canvas id="monthlyTrendsChart"></canvas>
+                    </div>
+                    <div class="trends-summary">
+                        <div id="monthlyTrendsSummary"></div>
+                    </div>
+                </div>
+
+                <!-- Weekly Trends Tab -->
+                <div id="weekly-tab" class="tab-content">
+                    <div class="chart-container">
+                        <canvas id="weeklyTrendsChart"></canvas>
+                    </div>
+                    <div class="trends-summary">
+                        <div id="weeklyTrendsSummary"></div>
+                    </div>
+                </div>
+
+                <!-- Category Breakdown Tab -->
+                <div id="categories-tab" class="tab-content">
+                    <div class="chart-container">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                    <div class="category-details">
+                        <div id="categoryDetails"></div>
+                    </div>
+                </div>
+
+                <!-- Expense Analysis Tab -->
+                <div id="expenses-tab" class="tab-content">
+                    <div class="chart-container">
+                        <canvas id="expenseChart"></canvas>
+                    </div>
+                    <div class="expense-details">
+                        <div id="expenseDetails"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Transactions -->
+            <div id="transactions" class="card" style="display: none;">
+                <h3><i class="fas fa-list"></i> Parsed Transactions</h3>
+                <div id="transactionsContent" class="transactions-list"></div>
+                <div id="pagination" style="display: none;"></div>
+            </div>
+        </div>
+
+        <!-- Loading -->
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+            <p>Processing your statement...</p>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:3001';
+        let currentToken = null;
+        let currentJobId = null;
+
+        // Utility functions
+        function showAlert(message, type = 'info') {
+            const alert = document.getElementById('alert');
+            alert.className = `alert alert-${type}`;
+            alert.textContent = message;
+            alert.style.display = 'block';
+            setTimeout(() => alert.style.display = 'none', 5000);
+        }
+
+        function showLoading() {
+            document.getElementById('loading').style.display = 'block';
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').style.display = 'none';
+        }
+
+        function scrollToSection(sectionId) {
+            const element = document.getElementById(sectionId);
+            if (element) {
+                element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        async function loadDemoAnalytics() {
+            try {
+                console.log('=== LOADING DEMO ANALYTICS ===');
+                console.log('Loading demo analytics with ICICI data...');
+                
+                // Create a token for the user who has the ICICI transactions
+                const demoUserId = '93be660a-5003-4560-80cd-8556dc3a51b5';
+                const demoToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI5M2JlNjYwYS01MDAzLTQ1NjAtODBjZC04NTU2ZGMzYTUxYjUiLCJlbWFpbCI6ImFzaHV0b3NoQGV4YW1wbGUuY29tIiwiaWF0IjoxNzU1MDg2MjAyLCJleHAiOjE3NTUwODk4MDJ9.ULQw8OgYws3WYYE7kbzfbTkS6ADEhJDk3dEy3Yoq6QE';
+                
+                console.log('Making request to:', `${API_BASE_URL}/transactions/stats`);
+                console.log('Using token:', demoToken.substring(0, 50) + '...');
+                
+                const response = await fetch(`${API_BASE_URL}/transactions/stats`, {
+                    headers: { 'Authorization': `Bearer ${demoToken}` }
+                });
+
+                console.log('Response status:', response.status);
+                console.log('Response ok:', response.ok);
+
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log('Demo analytics data received:', data);
+                    
+                    // Check if we have data
+                    if (data.monthlyTrends && data.monthlyTrends.length > 0) {
+                        displayMonthlyTrends(data.monthlyTrends);
+                        displayWeeklyTrends(data.weeklyTrends);
+                        displayCategoryBreakdown(data.categories);
+                        displayExpenseAnalysis(data.expenseBreakdown);
+                        
+                        // Also load transactions
+                        loadDemoTransactions();
+                        
+                        showAlert('Demo analytics loaded successfully!', 'success');
+                    } else {
+                        console.log('No analytics data available');
+                        document.querySelectorAll('.chart-container').forEach(container => {
+                            container.innerHTML = '<p style="text-align: center; color: #666; padding: 20px;">No analytics data available. Upload transactions to see analytics.</p>';
+                        });
+                    }
+                } else {
+                    const errorText = await response.text();
+                    console.error('Failed to load demo analytics:', response.status, response.statusText, errorText);
+                    showAlert(`Failed to load demo analytics: ${response.status} ${response.statusText}`, 'error');
+                }
+            } catch (error) {
+                console.error('Error loading demo analytics:', error);
+                showAlert(`Error loading demo analytics: ${error.message}`, 'error');
+            }
+        }
+
+        async function loadDemoTransactions() {
+            try {
+                const demoUserId = '93be660a-5003-4560-80cd-8556dc3a51b5';
+                const demoToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI5M2JlNjYwYS01MDAzLTQ1NjAtODBjZC04NTU2ZGMzYTUxYjUiLCJlbWFpbCI6ImFzaHV0b3NoQGV4YW1wbGUuY29tIiwiaWF0IjoxNzU1MDg2MjAyLCJleHAiOjE3NTUwODk4MDJ9.ULQw8OgYws3WYYE7kbzfbTkS6ADEhJDk3dEy3Yoq6QE';
+
+        async function testAnalytics() {
+            console.log('=== TESTING ANALYTICS ===');
+            console.log('API_BASE_URL:', API_BASE_URL);
+            console.log('Current token:', currentToken);
+            
+            // Test basic connectivity
+            try {
+                const healthResponse = await fetch(`${API_BASE_URL}/health`);
+                console.log('Health check status:', healthResponse.status);
+                const healthData = await healthResponse.json();
+                console.log('Health check data:', healthData);
+            } catch (error) {
+                console.error('Health check failed:', error);
+            }
+            
+            // Test analytics endpoint directly
+            try {
+                const demoToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI5M2JlNjYwYS01MDAzLTQ1NjAtODBjZC04NTU2ZGMzYTUxYjUiLCJlbWFpbCI6ImFzaHV0b3NoQGV4YW1wbGUuY29tIiwiaWF0IjoxNzU1MDg2MjAyLCJleHAiOjE3NTUwODk4MDJ9.ULQw8OgYws3WYYE7kbzfbTkS6ADEhJDk3dEy3Yoq6QE';
+                
+                const response = await fetch(`${API_BASE_URL}/transactions/stats`, {
+                    headers: { 'Authorization': `Bearer ${demoToken}` }
+                });
+                
+                console.log('Analytics response status:', response.status);
+                console.log('Analytics response ok:', response.ok);
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log('Analytics data received:', data);
+                    showAlert('Analytics test successful!', 'success');
+                } else {
+                    const errorText = await response.text();
+                    console.error('Analytics test failed:', response.status, response.statusText, errorText);
+                    showAlert(`Analytics test failed: ${response.status} ${response.statusText}`, 'error');
+                }
+            } catch (error) {
+                console.error('Analytics test error:', error);
+                showAlert(`Analytics test error: ${error.message}`, 'error');
+            }
+        }
+                
+                const response = await fetch(`${API_BASE_URL}/transactions?limit=50`, {
+                    headers: { 'Authorization': `Bearer ${demoToken}` }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    displayTransactions(data.transactions);
+                    document.getElementById('transactions').style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Error loading demo transactions:', error);
+            }
+        }
+
+        function switchSection(from, to) {
+            // Hide the from section
+            const fromSection = document.getElementById(from);
+            fromSection.classList.remove('active');
+            fromSection.style.display = 'none';
+            
+            // Show the to section
+            const toSection = document.getElementById(to);
+            toSection.classList.add('active');
+            toSection.style.display = 'block';
+        }
+
+        // Check for existing session on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            const savedToken = localStorage.getItem('transactionParserToken');
+            const savedUser = localStorage.getItem('transactionParserUser');
+            
+            if (savedToken && savedUser) {
+                currentToken = savedToken;
+                const user = JSON.parse(savedUser);
+                document.getElementById('userEmail').textContent = user.email;
+                switchSection('authSection', 'dashboard');
+                loadTransactions();
+                // Load analytics data when user is logged in
+                loadAnalytics();
+            }
+            
+            // Auto-load demo analytics for testing
+            setTimeout(() => {
+                if (document.getElementById('dashboard').style.display !== 'none') {
+                    console.log('Auto-loading demo analytics...');
+                    loadDemoAnalytics();
+                }
+            }, 2000);
+            
+            // Add event listener for transaction type selection
+            document.getElementById('transactionType').addEventListener('change', function() {
+                const bankSelectionGroup = document.getElementById('bankSelectionGroup');
+                if (this.value) {
+                    bankSelectionGroup.style.display = 'block';
+                } else {
+                    bankSelectionGroup.style.display = 'none';
+                }
+            });
+        });
+
+        // Authentication
+        async function register() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            if (!email || !password) {
+                showAlert('Please enter both email and password', 'error');
+                return;
+            }
+
+            showLoading();
+            try {
+                const response = await fetch(`${API_BASE_URL}/users/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                if (response.ok) {
+                    showAlert('Account created successfully! Please sign in.', 'success');
+                } else {
+                    const error = await response.json();
+                    showAlert(error.message || 'Registration failed', 'error');
+                }
+            } catch (error) {
+                showAlert('Network error. Please try again.', 'error');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            if (!email || !password) {
+                showAlert('Please enter both email and password', 'error');
+                return;
+            }
+
+            showLoading();
+            try {
+                const response = await fetch(`${API_BASE_URL}/users/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    currentToken = data.accessToken;
+                    
+                    // Save to localStorage for persistence
+                    localStorage.setItem('transactionParserToken', data.accessToken);
+                    localStorage.setItem('transactionParserUser', JSON.stringify(data.user));
+                    
+                    document.getElementById('userEmail').textContent = email;
+                    switchSection('authSection', 'dashboard');
+                    loadTransactions();
+                    showAlert('Welcome back!', 'success');
+                } else {
+                    const error = await response.json();
+                    showAlert(error.message || 'Login failed', 'error');
+                }
+            } catch (error) {
+                showAlert('Network error. Please try again.', 'error');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function logout() {
+            currentToken = null;
+            currentJobId = null;
+            
+            // Clear localStorage
+            localStorage.removeItem('transactionParserToken');
+            localStorage.removeItem('transactionParserUser');
+            
+            switchSection('dashboard', 'authSection');
+            document.getElementById('email').value = '';
+            document.getElementById('password').value = '';
+            showAlert('Logged out successfully', 'info');
+        }
+
+        // File Upload
+        async function uploadFile() {
+            const fileInput = document.getElementById('fileInput');
+            const password = document.getElementById('pdfPassword').value;
+            const transactionType = document.getElementById('transactionType').value;
+            const bankName = document.getElementById('bankName').value;
+            const file = fileInput.files[0];
+
+            if (!file) {
+                showAlert('Please select a file to upload', 'error');
+                return;
+            }
+
+            if (!transactionType) {
+                showAlert('Please select transaction type (Bank or Credit Card)', 'error');
+                return;
+            }
+
+            if (!bankName) {
+                showAlert('Please select the bank/institution', 'error');
+                return;
+            }
+
+            showLoading();
+            const formData = new FormData();
+            formData.append('statement', file);
+            formData.append('transactionType', transactionType);
+            formData.append('bankName', bankName);
+            if (password) {
+                formData.append('password', password);
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/statements/upload`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${currentToken}` },
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    currentJobId = data.jobId;
+                    showAlert('File uploaded successfully! Processing...', 'success');
+                    monitorJobStatus();
+                } else {
+                    const error = await response.json();
+                    showAlert(error.message || 'Upload failed', 'error');
+                }
+            } catch (error) {
+                showAlert('Network error. Please try again.', 'error');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        // Job Monitoring
+        async function monitorJobStatus() {
+            if (!currentJobId) return;
+
+            document.getElementById('jobStatus').style.display = 'block';
+            const statusContent = document.getElementById('statusContent');
+
+            const checkStatus = async () => {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/statements/jobs/${currentJobId}`, {
+                        headers: { 'Authorization': `Bearer ${currentToken}` }
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        
+                        const statusHtml = `
+                            <div style="display: flex; align-items: center; margin-bottom: 10px;">
+                                <span class="status-indicator status-${data.status.toLowerCase()}"></span>
+                                <strong>${data.status}</strong>
+                            </div>
+                            <p>${data.message || ''}</p>
+                            <small>Created: ${new Date(data.createdAt).toLocaleString()}</small>
+                        `;
+                        
+                        statusContent.innerHTML = statusHtml;
+
+                        if (data.status === 'COMPLETED') {
+                            showAlert('Processing completed!', 'success');
+                            loadTransactions();
+                            setTimeout(() => {
+                                document.getElementById('jobStatus').style.display = 'none';
+                            }, 3000);
+                        } else if (data.status === 'FAILED') {
+                            showAlert('Processing failed: ' + data.message, 'error');
+                        } else {
+                            setTimeout(checkStatus, 2000);
+                        }
+                    }
+                } catch (error) {
+                    showAlert('Error checking status', 'error');
+                }
+            };
+
+            checkStatus();
+        }
+
+        // Pagination variables
+        let currentPage = 0;
+        let pageSize = 20;
+        let totalTransactions = 0;
+
+        // Load Transactions with pagination
+        async function loadTransactions(page = 0) {
+            try {
+                currentPage = page;
+                const offset = page * pageSize;
+                
+                // Get transactions with pagination
+                const transactionsResponse = await fetch(`${API_BASE_URL}/transactions?limit=${pageSize}&offset=${offset}`, {
+                    headers: { 'Authorization': `Bearer ${currentToken}` }
+                });
+
+                // Get statistics
+                const statsResponse = await fetch(`${API_BASE_URL}/transactions/stats`, {
+                    headers: { 'Authorization': `Bearer ${currentToken}` }
+                });
+
+                if (transactionsResponse.ok && statsResponse.ok) {
+                    const transactionsData = await transactionsResponse.json();
+                    const statsData = await statsResponse.json();
+                    
+                    totalTransactions = transactionsData.total;
+                    displayTransactions(transactionsData.transactions);
+                    displayPagination();
+                    displaySummary(statsData.stats, statsData.categories);
+                } else {
+                    showAlert('Failed to load transactions', 'error');
+                }
+            } catch (error) {
+                showAlert('Network error loading transactions', 'error');
+            }
+        }
+
+        function displayTransactions(transactions) {
+            const container = document.getElementById('transactions');
+            const content = document.getElementById('transactionsContent');
+
+            if (transactions.length === 0) {
+                content.innerHTML = '<p style="text-align: center; color: #666;">No transactions found</p>';
+            } else {
+                content.innerHTML = transactions.map(txn => `
+                    <div class="transaction-item">
+                        <div class="transaction-info">
+                            <div class="transaction-date">${txn.transaction_date}</div>
+                            <div class="transaction-description">${txn.description_clean}</div>
+                            <span class="transaction-category">${txn.category}</span>
+                        </div>
+                        <div class="transaction-amount amount-${txn.transaction_type.toLowerCase()}">
+                            ${txn.transaction_type === 'DEBIT' ? '-' : '+'}₹${Math.abs(parseFloat(txn.amount)).toFixed(2)}
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            container.style.display = 'block';
+        }
+
+        function displayPagination() {
+            const totalPages = Math.ceil(totalTransactions / pageSize);
+            const paginationContainer = document.getElementById('pagination');
+            
+            if (totalPages <= 1) {
+                paginationContainer.style.display = 'none';
+                return;
+            }
+
+            let paginationHtml = '<div class="pagination">';
+            
+            // Previous button
+            if (currentPage > 0) {
+                paginationHtml += `<button onclick="loadTransactions(${currentPage - 1})" class="pagination-btn">← Previous</button>`;
+            }
+            
+            // Page numbers
+            const startPage = Math.max(0, currentPage - 2);
+            const endPage = Math.min(totalPages - 1, currentPage + 2);
+            
+            for (let i = startPage; i <= endPage; i++) {
+                if (i === currentPage) {
+                    paginationHtml += `<button class="pagination-btn active">${i + 1}</button>`;
+                } else {
+                    paginationHtml += `<button onclick="loadTransactions(${i})" class="pagination-btn">${i + 1}</button>`;
+                }
+            }
+            
+            // Next button
+            if (currentPage < totalPages - 1) {
+                paginationHtml += `<button onclick="loadTransactions(${currentPage + 1})" class="pagination-btn">Next →</button>`;
+            }
+            
+            paginationHtml += '</div>';
+            
+            // Add page info
+            const startItem = totalTransactions > 0 ? (currentPage * pageSize) + 1 : 0;
+            const endItem = Math.min((currentPage + 1) * pageSize, totalTransactions);
+            paginationHtml += `<div class="page-info">Showing ${startItem} to ${endItem} of ${totalTransactions} transactions</div>`;
+            
+            paginationContainer.innerHTML = paginationHtml;
+            paginationContainer.style.display = 'block';
+        }
+
+        function displaySummary(stats, categories) {
+            document.getElementById('summaryContent').innerHTML = `
+                <div class="summary-item">
+                    <span class="summary-value">${stats.total_transactions}</span>
+                    <span class="summary-label">Transactions</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-value">₹${stats.total_debits.toFixed(2)}</span>
+                    <span class="summary-label">Total Debits</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-value">₹${stats.total_credits.toFixed(2)}</span>
+                    <span class="summary-label">Total Credits</span>
+                </div>
+                <div class="summary-item">
+                    <span class="summary-value">₹${stats.net_amount.toFixed(2)}</span>
+                    <span class="summary-label">Net Balance</span>
+                </div>
+            `;
+
+            document.getElementById('summary').style.display = 'block';
+            
+            // Show analytics dashboard
+            document.getElementById('analytics').style.display = 'block';
+            
+            // Load analytics data
+            loadAnalytics();
+        }
+
+        // Analytics Functions
+        async function loadAnalytics() {
+            try {
+                console.log('Loading analytics data...');
+                const response = await fetch(`${API_BASE_URL}/transactions/stats`, {
+                    headers: { 'Authorization': `Bearer ${currentToken}` }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log('Analytics data received:', data);
+                    displayMonthlyTrends(data.monthlyTrends);
+                    displayWeeklyTrends(data.weeklyTrends);
+                    displayCategoryBreakdown(data.categories);
+                    displayExpenseAnalysis(data.expenseBreakdown);
+                } else {
+                    console.error('Failed to load analytics:', response.status, response.statusText);
+                    // Show placeholder message
+                    document.querySelectorAll('.chart-container').forEach(container => {
+                        container.innerHTML = '<p style="text-align: center; color: #666; padding: 20px;">No data available. Upload transactions to see analytics.</p>';
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading analytics:', error);
+                // Show placeholder message
+                document.querySelectorAll('.chart-container').forEach(container => {
+                    container.innerHTML = '<p style="text-align: center; color: #666; padding: 20px;">Error loading analytics. Please try again.</p>';
+                });
+            }
+        }
+
+        function switchTab(tabName) {
+            // Hide all tab contents
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // Remove active class from all tab buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Show selected tab content
+            document.getElementById(`${tabName}-tab`).classList.add('active');
+            
+            // Add active class to clicked button
+            event.target.classList.add('active');
+        }
+
+        function displayMonthlyTrends(monthlyTrends) {
+            if (!monthlyTrends || monthlyTrends.length === 0) {
+                document.getElementById('monthlyTrendsSummary').innerHTML = '<p>No monthly data available</p>';
+                return;
+            }
+
+            const canvas = document.getElementById('monthlyTrendsChart');
+            if (!canvas) {
+                console.error('Monthly trends chart canvas not found');
+                return;
+            }
+
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                console.error('Could not get 2D context for monthly trends chart');
+                return;
+            }
+            
+            // Destroy existing chart if it exists
+            if (window.monthlyTrendsChart && typeof window.monthlyTrendsChart.destroy === 'function') {
+                window.monthlyTrendsChart.destroy();
+            }
+
+            const labels = monthlyTrends.map(item => item.month);
+            const debitData = monthlyTrends.map(item => parseFloat(item.total_debits || 0));
+            const creditData = monthlyTrends.map(item => parseFloat(item.total_credits || 0));
+
+            window.monthlyTrendsChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Debits',
+                        data: debitData,
+                        borderColor: '#dc3545',
+                        backgroundColor: 'rgba(220, 53, 69, 0.1)',
+                        tension: 0.4
+                    }, {
+                        label: 'Credits',
+                        data: creditData,
+                        borderColor: '#28a745',
+                        backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Monthly Transaction Trends'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '₹' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Display summary
+            const latestMonth = monthlyTrends[0];
+            document.getElementById('monthlyTrendsSummary').innerHTML = `
+                <div class="trend-item">
+                    <span class="trend-label">Latest Month (${latestMonth.month})</span>
+                    <span class="trend-value">₹${parseFloat(latestMonth.total_debits || 0).toFixed(2)}</span>
+                </div>
+                <div class="trend-item">
+                    <span class="trend-label">Average Monthly Debits</span>
+                    <span class="trend-value">₹${(monthlyTrends.reduce((sum, item) => sum + parseFloat(item.total_debits || 0), 0) / monthlyTrends.length).toFixed(2)}</span>
+                </div>
+                <div class="trend-item">
+                    <span class="trend-label">Highest Monthly Debits</span>
+                    <span class="trend-value">₹${Math.max(...debitData).toFixed(2)}</span>
+                </div>
+            `;
+        }
+
+        function displayWeeklyTrends(weeklyTrends) {
+            if (!weeklyTrends || weeklyTrends.length === 0) {
+                document.getElementById('weeklyTrendsSummary').innerHTML = '<p>No weekly data available</p>';
+                return;
+            }
+
+            const canvas = document.getElementById('weeklyTrendsChart');
+            if (!canvas) {
+                console.error('Weekly trends chart canvas not found');
+                return;
+            }
+
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                console.error('Could not get 2D context for weekly trends chart');
+                return;
+            }
+            
+            // Destroy existing chart if it exists
+            if (window.weeklyTrendsChart && typeof window.weeklyTrendsChart.destroy === 'function') {
+                window.weeklyTrendsChart.destroy();
+            }
+
+            const labels = weeklyTrends.map(item => item.week);
+            const debitData = weeklyTrends.map(item => parseFloat(item.total_debits || 0));
+            const creditData = weeklyTrends.map(item => parseFloat(item.total_credits || 0));
+
+            window.weeklyTrendsChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Debits',
+                        data: debitData,
+                        backgroundColor: 'rgba(220, 53, 69, 0.8)',
+                        borderColor: '#dc3545',
+                        borderWidth: 1
+                    }, {
+                        label: 'Credits',
+                        data: creditData,
+                        backgroundColor: 'rgba(40, 167, 69, 0.8)',
+                        borderColor: '#28a745',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Weekly Transaction Trends'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '₹' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Display summary
+            const latestWeek = weeklyTrends[0];
+            document.getElementById('weeklyTrendsSummary').innerHTML = `
+                <div class="trend-item">
+                    <span class="trend-label">Latest Week (${latestWeek.week})</span>
+                    <span class="trend-value">₹${parseFloat(latestWeek.total_debits || 0).toFixed(2)}</span>
+                </div>
+                <div class="trend-item">
+                    <span class="trend-label">Average Weekly Debits</span>
+                    <span class="trend-value">₹${(weeklyTrends.reduce((sum, item) => sum + parseFloat(item.total_debits || 0), 0) / weeklyTrends.length).toFixed(2)}</span>
+                </div>
+                <div class="trend-item">
+                    <span class="trend-label">Highest Weekly Debits</span>
+                    <span class="trend-value">₹${Math.max(...debitData).toFixed(2)}</span>
+                </div>
+            `;
+        }
+
+        function displayCategoryBreakdown(categories) {
+            if (!categories || categories.length === 0) {
+                document.getElementById('categoryDetails').innerHTML = '<p>No category data available</p>';
+                return;
+            }
+
+            const canvas = document.getElementById('categoryChart');
+            if (!canvas) {
+                console.error('Category chart canvas not found');
+                return;
+            }
+
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                console.error('Could not get 2D context for category chart');
+                return;
+            }
+            
+            // Destroy existing chart if it exists
+            if (window.categoryChart && typeof window.categoryChart.destroy === 'function') {
+                window.categoryChart.destroy();
+            }
+
+            const labels = categories.map(item => item.category);
+            const data = categories.map(item => parseFloat(item.total_debit || 0) + parseFloat(item.total_credit || 0));
+            const colors = [
+                '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF',
+                '#FF9F40', '#FF6384', '#C9CBCF', '#4BC0C0', '#FF6384'
+            ];
+
+            window.categoryChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors.slice(0, labels.length),
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Transaction Category Breakdown'
+                        },
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+
+            // Display category details
+            const categoryHtml = categories.map(cat => `
+                <div class="category-item">
+                    <div>
+                        <div class="category-name">${cat.category}</div>
+                        <div class="category-count">${cat.count} transactions</div>
+                    </div>
+                    <div class="category-amount">₹${(parseFloat(cat.total_debit || 0) + parseFloat(cat.total_credit || 0)).toFixed(2)}</div>
+                </div>
+            `).join('');
+            
+            document.getElementById('categoryDetails').innerHTML = categoryHtml;
+        }
+
+        function displayExpenseAnalysis(expenseBreakdown) {
+            if (!expenseBreakdown || expenseBreakdown.length === 0) {
+                document.getElementById('expenseDetails').innerHTML = '<p>No expense data available</p>';
+                return;
+            }
+
+            const canvas = document.getElementById('expenseChart');
+            if (!canvas) {
+                console.error('Expense chart canvas not found');
+                return;
+            }
+
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                console.error('Could not get 2D context for expense chart');
+                return;
+            }
+            
+            // Destroy existing chart if it exists
+            if (window.expenseChart && typeof window.expenseChart.destroy === 'function') {
+                window.expenseChart.destroy();
+            }
+
+            const labels = expenseBreakdown.map(item => item.category);
+            const data = expenseBreakdown.map(item => parseFloat(item.total_amount || 0));
+
+            window.expenseChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Total Expenses',
+                        data: data,
+                        backgroundColor: 'rgba(220, 53, 69, 0.8)',
+                        borderColor: '#dc3545',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Expense Breakdown by Category'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '₹' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Display expense details
+            const expenseHtml = expenseBreakdown.map(exp => `
+                <div class="expense-item">
+                    <div class="expense-category">${exp.category}</div>
+                    <div class="expense-stats">
+                        <div class="expense-total">₹${parseFloat(exp.total_amount || 0).toFixed(2)}</div>
+                        <div class="expense-avg">Avg: ₹${parseFloat(exp.avg_amount || 0).toFixed(2)} | ${exp.transaction_count} transactions</div>
+                    </div>
+                </div>
+            `).join('');
+            
+            document.getElementById('expenseDetails').innerHTML = expenseHtml;
+        }
+
+        // File drag and drop
+        document.addEventListener('DOMContentLoaded', function() {
+            const uploadArea = document.querySelector('.upload-area');
+            const fileInput = document.getElementById('fileInput');
+
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    fileInput.files = files;
+                    showAlert(`File selected: ${files[0].name}`, 'success');
+                }
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    showAlert(`File selected: ${e.target.files[0].name}`, 'success');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

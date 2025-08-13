@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Transaction Parser API - Simple Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .section { background: #f5f5f5; padding: 20px; margin: 15px 0; border-radius: 8px; }
+        .form-group { margin: 15px 0; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .form-group input, .form-group textarea { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; }
+        .btn { background: #007cba; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; margin: 5px; }
+        .btn:hover { background: #005a8b; }
+        .btn-success { background: #28a745; }
+        .btn-success:hover { background: #218838; }
+        .log { margin: 10px 0; padding: 10px; background: #f8f9fa; border-left: 4px solid #007cba; border-radius: 4px; }
+        .success { border-left-color: #28a745; }
+        .error { border-left-color: #dc3545; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Transaction Parser API - Simple Test Interface</h1>
+    
+    <!-- Authentication Section -->
+    <div class="section">
+        <h2>🔐 Authentication</h2>
+        <div class="form-group">
+            <label for="email">Email:</label>
+            <input type="email" id="email" value="test@example.com">
+        </div>
+        <div class="form-group">
+            <label for="password">Password:</label>
+            <input type="password" id="password" value="password123">
+        </div>
+        <button class="btn" onclick="register()">Register</button>
+        <button class="btn btn-success" onclick="login()">Login</button>
+        <button class="btn" onclick="checkAuth()">Check Auth</button>
+    </div>
+
+    <!-- File Upload Section -->
+    <div class="section">
+        <h2>📁 File Upload</h2>
+        <div class="form-group">
+            <label for="fileType">File Type:</label>
+            <select id="fileType" onchange="updateFileSection()">
+                <option value="csv">CSV Statement</option>
+                <option value="hdfc">HDFC Bank CSV</option>
+                <option value="icici">ICICI Bank CSV</option>
+                <option value="sbi">SBI Bank CSV</option>
+                <option value="pdf">PDF Statement</option>
+                <option value="excel">Excel Statement</option>
+            </select>
+        </div>
+        
+        <div id="csvSection">
+            <div class="form-group">
+                <label for="fileContent">CSV Content:</label>
+                <textarea id="fileContent" rows="8">Date,Description,Amount,Type
+2023-01-01,UPI/PAY/AMAZON/123456789,-1500.00,DEBIT
+2023-01-02,UPI/PAY/FLIPKART/987654321,-2500.00,DEBIT
+2023-01-03,UPI/PAY/ZOMATO/456789123,-800.00,DEBIT
+2023-01-15,SALARY CREDIT,50000.00,CREDIT</textarea>
+            </div>
+        </div>
+        
+        <div id="fileUploadSection" style="display: none;">
+            <div class="form-group">
+                <label for="fileInput">Upload File:</label>
+                <input type="file" id="fileInput">
+            </div>
+            <div id="passwordSection" style="display: none;">
+                <div class="form-group">
+                    <label for="pdfPassword">PDF Password:</label>
+                    <input type="password" id="pdfPassword" placeholder="Enter PDF password if needed">
+                </div>
+            </div>
+        </div>
+        
+        <button class="btn btn-success" onclick="uploadFile()">Upload File</button>
+        <button class="btn" onclick="checkJobStatus()">Check Job Status</button>
+    </div>
+
+    <!-- Transactions Section -->
+    <div class="section">
+        <h2>💰 Transactions</h2>
+        <div class="form-group">
+            <label for="startDate">Start Date:</label>
+            <input type="date" id="startDate" value="2023-01-01">
+        </div>
+        <div class="form-group">
+            <label for="endDate">End Date:</label>
+            <input type="date" id="endDate" value="2023-01-31">
+        </div>
+        <button class="btn btn-success" onclick="getTransactions()">Get Transactions</button>
+        <button class="btn" onclick="getStats()">Get Statistics</button>
+    </div>
+
+    <!-- Results Section -->
+    <div class="section">
+        <h2>📋 Results</h2>
+        <button class="btn" onclick="clearLogs()">Clear Logs</button>
+        <div id="results"></div>
+    </div>
+
+    <script>
+        let authToken = '';
+        let currentJobId = '';
+
+        function log(message, type = 'info') {
+            const results = document.getElementById('results');
+            const timestamp = new Date().toLocaleTimeString();
+            const className = type === 'error' ? 'error' : type === 'success' ? 'success' : '';
+            results.innerHTML += `<div class="log ${className}">[${timestamp}] ${message}</div>`;
+            results.scrollTop = results.scrollHeight;
+        }
+
+        function getValue(id) {
+            return document.getElementById(id).value;
+        }
+
+        async function register() {
+            const email = getValue('email');
+            const password = getValue('password');
+            
+            try {
+                const response = await fetch('/v1/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    log('✅ Registration successful: ' + JSON.stringify(data), 'success');
+                } else {
+                    log('❌ Registration failed: ' + data.message, 'error');
+                }
+            } catch (error) {
+                log('❌ Registration error: ' + error.message, 'error');
+            }
+        }
+
+        async function login() {
+            const email = getValue('email');
+            const password = getValue('password');
+            
+            try {
+                const response = await fetch('/v1/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    authToken = data.access_token;
+                    log('✅ Login successful! Token received', 'success');
+                } else {
+                    log('❌ Login failed: ' + data.message, 'error');
+                }
+            } catch (error) {
+                log('❌ Login error: ' + error.message, 'error');
+            }
+        }
+
+        function checkAuth() {
+            if (authToken) {
+                log('✅ Authenticated - Token is valid', 'success');
+            } else {
+                log('❌ Not authenticated - Please login first', 'error');
+            }
+        }
+
+        function updateFileSection() {
+            const fileType = getValue('fileType');
+            const csvSection = document.getElementById('csvSection');
+            const fileUploadSection = document.getElementById('fileUploadSection');
+            const passwordSection = document.getElementById('passwordSection');
+            
+            if (['csv', 'hdfc', 'icici', 'sbi'].includes(fileType)) {
+                csvSection.style.display = 'block';
+                fileUploadSection.style.display = 'none';
+                passwordSection.style.display = 'none';
+            } else if (fileType === 'pdf') {
+                csvSection.style.display = 'none';
+                fileUploadSection.style.display = 'block';
+                passwordSection.style.display = 'block';
+                document.getElementById('fileInput').accept = '.pdf';
+            } else if (fileType === 'excel') {
+                csvSection.style.display = 'none';
+                fileUploadSection.style.display = 'block';
+                passwordSection.style.display = 'none';
+                document.getElementById('fileInput').accept = '.xlsx,.xls';
+            }
+        }
+
+        async function uploadFile() {
+            if (!authToken) {
+                log('❌ Please login first', 'error');
+                return;
+            }
+            
+            const fileType = getValue('fileType');
+            const formData = new FormData();
+            
+            try {
+                if (['csv', 'hdfc', 'icici', 'sbi'].includes(fileType)) {
+                    const fileContent = getValue('fileContent');
+                    const blob = new Blob([fileContent], { type: 'text/csv' });
+                    formData.append('statement', blob, 'statement.csv');
+                    log('📤 Uploading CSV content...');
+                } else {
+                    const fileInput = document.getElementById('fileInput');
+                    if (!fileInput.files || fileInput.files.length === 0) {
+                        log('❌ Please select a file', 'error');
+                        return;
+                    }
+                    formData.append('statement', fileInput.files[0]);
+                    log('📤 Uploading file: ' + fileInput.files[0].name);
+                }
+                
+                if (fileType === 'pdf') {
+                    const password = getValue('pdfPassword');
+                    if (password) {
+                        formData.append('password', password);
+                    }
+                }
+                
+                const response = await fetch('/v1/statements/upload', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + authToken },
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    currentJobId = data.jobId;
+                    log('✅ Upload successful! Job ID: ' + currentJobId, 'success');
+                } else {
+                    log('❌ Upload failed: ' + data.message, 'error');
+                }
+            } catch (error) {
+                log('❌ Upload error: ' + error.message, 'error');
+            }
+        }
+
+        async function checkJobStatus() {
+            if (!authToken) {
+                log('❌ Please login first', 'error');
+                return;
+            }
+            
+            if (!currentJobId) {
+                log('❌ No job ID available. Upload a file first', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/v1/statements/jobs/' + currentJobId, {
+                    headers: { 'Authorization': 'Bearer ' + authToken }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    log('📊 Job Status: ' + JSON.stringify(data));
+                } else {
+                    log('❌ Failed to get job status: ' + data.message, 'error');
+                }
+            } catch (error) {
+                log('❌ Job status error: ' + error.message, 'error');
+            }
+        }
+
+        async function getTransactions() {
+            if (!authToken) {
+                log('❌ Please login first', 'error');
+                return;
+            }
+            
+            const startDate = getValue('startDate');
+            const endDate = getValue('endDate');
+            
+            try {
+                const response = await fetch(`/v1/transactions?startDate=${startDate}&endDate=${endDate}`, {
+                    headers: { 'Authorization': 'Bearer ' + authToken }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    log('✅ Transactions retrieved: ' + data.transactions.length + ' found', 'success');
+                    log('📋 Data: ' + JSON.stringify(data.transactions, null, 2));
+                } else {
+                    log('❌ Failed to get transactions: ' + data.message, 'error');
+                }
+            } catch (error) {
+                log('❌ Get transactions error: ' + error.message, 'error');
+            }
+        }
+
+        async function getStats() {
+            if (!authToken) {
+                log('❌ Please login first', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/v1/transactions', {
+                    headers: { 'Authorization': 'Bearer ' + authToken }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    const transactions = data.transactions || [];
+                    const categories = {};
+                    let totalDebit = 0;
+                    let totalCredit = 0;
+                    
+                    transactions.forEach(tx => {
+                        const category = tx.category || 'Uncategorized';
+                        categories[category] = (categories[category] || 0) + 1;
+                        
+                        if (tx.transaction_type === 'DEBIT') {
+                            totalDebit += Math.abs(tx.amount);
+                        } else {
+                            totalCredit += tx.amount;
+                        }
+                    });
+                    
+                    log('📈 Statistics:');
+                    log('💰 Total Debit: ₹' + totalDebit.toFixed(2));
+                    log('💰 Total Credit: ₹' + totalCredit.toFixed(2));
+                    log('📊 Categories: ' + JSON.stringify(categories));
+                } else {
+                    log('❌ Failed to get statistics: ' + data.message, 'error');
+                }
+            } catch (error) {
+                log('❌ Statistics error: ' + error.message, 'error');
+            }
+        }
+
+        function clearLogs() {
+            document.getElementById('results').innerHTML = '';
+            log('🧹 Logs cleared');
+        }
+
+        // Initialize
+        log('🚀 Simple Test Interface Ready');
+        log('💡 Start by registering a user and then logging in');
+    </script>
+</body>
+</html>

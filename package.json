@@ -54,10 +54,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/yourusername/transaction-parser.git"
+    "url": "https://github.com/codebyashu01/transaction-parser.git"
   },
   "bugs": {
-    "url": "https://github.com/yourusername/transaction-parser/issues"
+    "url": "https://github.com/codebyashu01/transaction-parser/issues"
   },
-  "homepage": "https://github.com/yourusername/transaction-parser#readme"
+  "homepage": "https://github.com/codebyashu01/transaction-parser#readme"
 }

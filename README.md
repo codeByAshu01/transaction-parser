@@ -53,7 +53,7 @@ A powerful web application for parsing and analyzing bank statements from multip
 
 1. **Clone the repository**
    ```bash
-       git clone https://github.com/codebyashu01/transaction-parser.git
+       git clone https://github.com/codeByAshu01/transaction-parser.git
    cd transaction-parser
    ```
 
